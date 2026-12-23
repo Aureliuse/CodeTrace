@@ -1,0 +1,52 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: codetrace
+      POSTGRES_USER: codetrace
+      POSTGRES_PASSWORD: codetrace
+    volumes:
+      - codetrace_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U codetrace -d codetrace"]
+      interval: 5s
+      timeout: 4s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    environment:
+      CODETRACE_DATABASE_URL: postgresql+psycopg://codetrace:codetrace@db:5432/codetrace
+      CODETRACE_ARTIFACT_DIR: /app/artifacts
+      CODETRACE_BOOTSTRAP_DEMO: "true"
+      CODETRACE_NEURAL_EPOCHS: "8"
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+    ports:
+      - "8000:8000"
+    volumes:
+      - codetrace_artifacts:/app/artifacts
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  dashboard:
+    build:
+      context: .
+      dockerfile: Dockerfile.dashboard
+    environment:
+      CODETRACE_API_URL: http://api:8000
+      CODETRACE_API_KEY: ${CODETRACE_API_KEY:-}
+    ports:
+      - "8501:8501"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  codetrace_pgdata:
+  codetrace_artifacts:
+

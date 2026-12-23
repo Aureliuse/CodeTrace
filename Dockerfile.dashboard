@@ -1,0 +1,20 @@
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1
+
+WORKDIR /app
+
+COPY pyproject.toml README.md LICENSE ./
+COPY src ./src
+RUN pip install --upgrade pip && pip install .
+
+RUN useradd --create-home --uid 10001 codetrace \
+    && chown -R codetrace:codetrace /app
+USER codetrace
+
+EXPOSE 8501
+
+CMD ["streamlit", "run", "src/codetrace/dashboard/app.py", "--server.address=0.0.0.0", "--server.port=8501", "--server.headless=true"]
+
